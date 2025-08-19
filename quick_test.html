@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Operation Tango - Quick API Test</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        .status {
+            text-align: center;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+            font-size: 1.2em;
+        }
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .test-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+        }
+        .test-card {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 25px;
+            border: 2px solid #e9ecef;
+            transition: transform 0.3s;
+        }
+        .test-card:hover {
+            transform: translateY(-5px);
+            border-color: #667eea;
+        }
+        .test-card h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            width: 100%;
+            transition: transform 0.2s;
+        }
+        button:hover {
+            transform: scale(1.05);
+        }
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+        }
+        .result.show {
+            display: block;
+        }
+        .match-result {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 10px 0;
+            border-left: 4px solid #667eea;
+        }
+        .match-title {
+            font-weight: bold;
+            color: #333;
+            font-size: 1.1em;
+        }
+        .match-details {
+            display: flex;
+            gap: 20px;
+            margin-top: 8px;
+            color: #666;
+        }
+        .excellent {
+            color: #28a745;
+            font-weight: bold;
+        }
+        .good {
+            color: #ffc107;
+            font-weight: bold;
+        }
+        .moderate {
+            color: #17a2b8;
+            font-weight: bold;
+        }
+        select {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎖️ Operation Tango API Tester</h1>
+        <div id="status" class="status">Checking connection...</div>
+        
+        <div class="test-grid">
+            <!-- Database Stats -->
+            <div class="test-card">
+                <h3>📊 Database Stats</h3>
+                <p>Check how much data is loaded</p>
+                <button onclick="testStats()">Get Stats</button>
+                <div id="stats-result" class="result"></div>
+            </div>
+            
+            <!-- MOS List -->
+            <div class="test-card">
+                <h3>📋 Available MOS Codes</h3>
+                <p>See all military occupations</p>
+                <button onclick="testMOSList()">List MOS Codes</button>
+                <div id="mos-result" class="result"></div>
+            </div>
+            
+            <!-- Career Matching -->
+            <div class="test-card">
+                <h3>🎯 Career Matching</h3>
+                <p>Find civilian career matches</p>
+                <select id="mos-select">
+                    <option value="11B">11B - Infantry</option>
+                    <option value="35F">35F - Intelligence Analyst</option>
+                    <option value="68W">68W - Combat Medic</option>
+                    <option value="25B">25B - IT Specialist</option>
+                    <option value="92A">92A - Logistics</option>
+                    <option value="88M">88M - Motor Transport</option>
+                    <option value="42A">42A - Human Resources</option>
+                    <option value="91B">91B - Vehicle Mechanic</option>
+                </select>
+                <button onclick="testMatch()">Find Matches</button>
+                <div id="match-result" class="result"></div>
+            </div>
+            
+            <!-- Top Skills -->
+            <div class="test-card">
+                <h3>💪 Top Veteran Skills</h3>
+                <p>Most valuable military skills</p>
+                <button onclick="testTopSkills()">Get Top Skills</button>
+                <div id="skills-result" class="result"></div>
+            </div>
+        </div>
+        
+        <div id="detailed-results" style="margin-top: 30px;"></div>
+    </div>
+    
+    <script>
+        const API_URL = 'http://localhost:8000';
+        
+        // Check connection on load
+        window.onload = async function() {
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                document.getElementById('status').className = 'status connected';
+                document.getElementById('status').innerHTML = '✅ API Connected and Running!';
+            } catch (error) {
+                document.getElementById('status').className = 'status error';
+                document.getElementById('status').innerHTML = '❌ API Not Connected - Make sure it\'s running';
+            }
+        };
+        
+        async function testStats() {
+            const resultDiv = document.getElementById('stats-result');
+            resultDiv.className = 'result show';
+            resultDiv.innerHTML = 'Loading...';
+            
+            try {
+                const response = await fetch(`${API_URL}/stats`);
+                const data = await response.json();
+                resultDiv.innerHTML = `
+Database Status: ${data.database_status}
+Skill Records: ${data.total_skill_records}
+Knowledge Records: ${data.total_knowledge_records}
+Unique Occupations: ${data.unique_occupations}
+Available MOS Codes: ${data.available_mos_codes}`;
+            } catch (error) {
+                resultDiv.innerHTML = `Error: ${error.message}`;
+            }
+        }
+        
+        async function testMOSList() {
+            const resultDiv = document.getElementById('mos-result');
+            resultDiv.className = 'result show';
+            resultDiv.innerHTML = 'Loading...';
+            
+            try {
+                const response = await fetch(`${API_URL}/mos-list`);
+                const data = await response.json();
+                let output = 'Available MOS Codes:\n\n';
+                data.available_mos.forEach(mos => {
+                    output += `${mos.code} - ${mos.title}\n`;
+                    output += `  Skills: ${mos.skill_count}\n\n`;
+                });
+                resultDiv.innerHTML = output;
+            } catch (error) {
+                resultDiv.innerHTML = `Error: ${error.message}`;
+            }
+        }
+        
+        async function testMatch() {
+            const resultDiv = document.getElementById('match-result');
+            const detailedDiv = document.getElementById('detailed-results');
+            const mos = document.getElementById('mos-select').value;
+            
+            resultDiv.className = 'result show';
+            resultDiv.innerHTML = 'Finding matches...';
+            
+            const requestData = {
+                mos_code: mos,
+                branch: "Army",
+                years_served: 8
+            };
+            
+            try {
+                const response = await fetch(`${API_URL}/match`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(requestData)
+                });
+                
+                const data = await response.json();
+                
+                // Quick summary
+                resultDiv.innerHTML = `
+Veteran: ${data.veteran_mos}
+Total Matches: ${data.total_matches}
+Excellent: ${data.excellent_matches}
+Good: ${data.good_matches}
+
+Top 5 Matches shown below...`;
+                
+                // Detailed matches
+                let detailed = '<h2>🎯 Top Career Matches</h2>';
+                data.top_matches.slice(0, 5).forEach((match, i) => {
+                    const qualityClass = match.match_percentage >= 75 ? 'excellent' : 
+                                       match.match_percentage >= 50 ? 'good' : 'moderate';
+                    
+                    detailed += `
+                    <div class="match-result">
+                        <div class="match-title">${i+1}. ${match.occupation_title}</div>
+                        <div class="match-details">
+                            <span>Match: <strong>${match.match_percentage}%</strong></span>
+                            <span>Skills: ${match.skills_matched}/${match.total_skills}</span>
+                            <span>Importance: ${match.avg_importance}/5.0</span>
+                            <span class="${qualityClass}">${match.match_quality}</span>
+                        </div>
+                    </div>`;
+                });
+                
+                detailedDiv.innerHTML = detailed;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `Error: ${error.message}`;
+            }
+        }
+        
+        async function testTopSkills() {
+            const resultDiv = document.getElementById('skills-result');
+            resultDiv.className = 'result show';
+            resultDiv.innerHTML = 'Loading...';
+            
+            try {
+                const response = await fetch(`${API_URL}/top-skills`);
+                const data = await response.json();
+                
+                let output = 'Most Valuable Veteran Skills:\n\n';
+                data.top_veteran_skills.forEach((skill, i) => {
+                    output += `${i+1}. ${skill.skill}\n`;
+                    output += `   Required by: ${skill.required_by_occupations} jobs\n`;
+                    output += `   Avg Importance: ${skill.avg_importance}/5.0\n\n`;
+                });
+                
+                resultDiv.innerHTML = output;
+            } catch (error) {
+                resultDiv.innerHTML = `Error: ${error.message}`;
+            }
+        }
+    </script>
+</body>
+</html>
